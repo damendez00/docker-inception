@@ -4,6 +4,8 @@
 This project implements a complete web infrastructure using Docker containers. It consists of three main services: NGINX (web server), WordPress (CMS), and MariaDB (database), all containerized and working together in a secure environment.
 
 ## Architecture
+Diagram of current and pending services to be added
+<img width="1450" alt="Image" src="https://github.com/user-attachments/assets/97b4d1de-b3b2-45c2-94cc-99c4c6ea7606" />
 
 ### Services
 1. **NGINX**
