@@ -87,8 +87,8 @@ fi
 
 # Antes de iniciar PHP-FPM, verificar la configuración
 echo "🔍 Verificando configuración de PHP-FPM..."
-php-fpm7.4 -t
+php-fpm8.2 -t
 
 # Iniciar PHP-FPM con más verbosidad
 echo "🚀 Starting PHP-FPM..."
-exec php-fpm7.4 -F -R 
+exec php-fpm8.2 -F -R

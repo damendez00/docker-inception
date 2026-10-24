@@ -1,15 +1,15 @@
-FROM debian:bullseye
+FROM debian:bookworm
 
 RUN apt-get update && apt-get install -y \
-    php7.4-fpm \
-    php7.4-mysqli \
-    php7.4-curl \
-    php7.4-xml \
-    php7.4-mbstring \
-    php7.4-zip \
-    php7.4-gd \
-    php7.4-intl \
-    php7.4-soap \
+    php8.2-fpm \
+    php8.2-mysqli \
+    php8.2-curl \
+    php8.2-xml \
+    php8.2-mbstring \
+    php8.2-zip \
+    php8.2-gd \
+    php8.2-intl \
+    php8.2-soap \
     mariadb-client \
     wget \
     unzip \
@@ -31,7 +31,7 @@ RUN wget https://wordpress.org/latest.zip -O /tmp/wordpress.zip && \
 COPY conf/wp-config.php /var/www/html/wordpress/wp-config.php
 
 # Copy PHP-FPM configuration
-COPY conf/php-fpm.conf /etc/php/7.4/fpm/php-fpm.conf
+COPY conf/php-fpm.conf /etc/php/8.2/fpm/php-fpm.conf
 
 # Create directory for socket and logs
 RUN mkdir -p /run/php && \
