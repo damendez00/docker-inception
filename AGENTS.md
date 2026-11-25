@@ -41,3 +41,52 @@ There is no test, lint, or typecheck target. Verify by building and hitting the 
 - `srcs/requirements/<service>/` — one directory per service: `Dockerfile`, `conf/` (nginx/php-fpm/wp-config), `tools/` (init scripts)
 - NGINX serves `/var/www/html/wordpress` and FastCGI-proxies `*.php` to `wordpress:9000`
 - `docs/inceptionSubject.pdf` and `docs/cloud1Subject.pdf` are the project specs
+
+# Cloud-1 (`cloud1/`)
+
+Separate Ansible + Docker Compose project. Does not touch `srcs/`; the Inception
+stack is reference material only. `cloud1/DEPLOYMENT.md` explains the design,
+request flow, and design decisions in detail.
+
+## Commands
+
+Run from `cloud1/` with Ansible on PATH (`export PATH="$HOME/.local/bin:$PATH"`).
+
+- `ansible-playbook site.yml` — full deployment (idempotent)
+- `ansible-playbook site.yml --tags <role>` — one role: `common`, `docker`,
+  `firewall`, `tls`, `stack`, `wordpress`, `verify`
+- `ansible -m ping all` — connectivity check only
+- `ansible-playbook site.yml --tags verify` — smoke tests
+
+## Environment
+
+- Inventory: `cloud1/inventory/hosts.yml` (gitignored; template is
+  `hosts.example.yml`). Secrets: `inventory/group_vars/cloud1/vault.yml`,
+  encrypted; password in `cloud1/.vault_pass` (gitignored).
+- `cloud1/ansible.cfg` sets inventory, roles path, `vault_password_file`, and
+  `forks = 10`.
+- Server layout: `/opt/cloud1/{docker-compose.yml,.env,nginx,certs,data}`.
+- Containers: nginx (80/443), wordpress php8.3-fpm, mariadb 11.4, phpmyadmin
+  5-apache; wp-cli as a one-shot Compose service under profile `tools`.
+- Routing: `/` → WordPress, `/phpmyadmin/` → phpMyAdmin via `proxy_pass`
+  prefix stripping + `PMA_ABSOLUTE_URI`; HTTP redirects to HTTPS.
+- TLS is self-signed from the instance IP; `cloud1_domain` switches the subject.
+
+## Gotchas
+
+- `wordpress:cli` uses `docker-entrypoint.sh`, so commands must start with
+  `wp` (`docker compose run --rm -T wpcli wp core is-installed`).
+- Do not run `make clean` from the Inception root: it prunes the whole Docker
+  host.
+- nginx resolves container names only at startup. When a service is recreated
+  (for example phpMyAdmin after an IP change), nginx keeps the old container IP
+  and returns `502` until it restarts; the `stack` role restarts nginx when
+  Compose reports a change.
+- UFW does not open AWS security-group ports; 22/80/443 must be allowed there.
+- Changing the instance IP invalidates the TLS certificate; the `tls` role
+  regenerates it when `certs/.host` differs.
+- Do not publish MariaDB or phpMyAdmin ports; `verify` asserts only 80/443 are
+  published.
+- `cloud1/inventory/hosts.yml` was untracked with `git rm --cached`; never
+  re-commit it.
+

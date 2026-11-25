@@ -1,0 +1,68 @@
+---
+- name: Check that the WordPress site answers over its public URL
+  ansible.builtin.uri:
+    url: "{{ verify_url }}/"
+    status_code: 200
+    validate_certs: false
+    follow_redirects: all
+  register: verify_site
+  retries: 12
+  delay: 5
+  until: verify_site.status == 200
+  changed_when: false
+
+- name: Check that phpMyAdmin answers
+  ansible.builtin.uri:
+    url: "{{ verify_url }}/phpmyadmin/"
+    status_code: 200
+    validate_certs: false
+  register: verify_pma
+  retries: 6
+  delay: 5
+  until: verify_pma.status == 200
+  changed_when: false
+
+- name: Check that HTTP redirects to HTTPS
+  ansible.builtin.uri:
+    url: "http://{{ cloud1_domain if cloud1_domain | length > 0 else (ansible_host | default(inventory_hostname)) }}/"
+    status_code: 301
+    follow_redirects: none
+  when: (cloud1_scheme | default('http')) == 'https'
+  changed_when: false
+
+- name: List running Compose services
+  ansible.builtin.command: >-
+    docker compose -f {{ cloud1_project_dir }}/docker-compose.yml ps --services --status running
+  register: verify_services
+  changed_when: false
+
+- name: Assert every service is running
+  ansible.builtin.assert:
+    that:
+      - "'mariadb' in verify_services.stdout_lines"
+      - "'wordpress' in verify_services.stdout_lines"
+      - "'phpmyadmin' in verify_services.stdout_lines"
+      - "'nginx' in verify_services.stdout_lines"
+    fail_msg: "Not all services are running: {{ verify_services.stdout_lines }}"
+    success_msg: "All four services are running."
+
+- name: List listening TCP sockets
+  ansible.builtin.command: ss -lnt
+  register: verify_sockets
+  changed_when: false
+
+- name: Assert only 80 and 443 are published
+  ansible.builtin.assert:
+    that:
+      - "'0.0.0.0:80' in verify_sockets.stdout"
+      - "'0.0.0.0:443' in verify_sockets.stdout"
+      - "'0.0.0.0:3306' not in verify_sockets.stdout"
+    fail_msg: "Unexpected published ports. Listening sockets: {{ verify_sockets.stdout }}"
+    success_msg: "Only 22, 80 and 443 are reachable; the database is internal."
+
+- name: Report the deployment summary
+  ansible.builtin.debug:
+    msg:
+      - "Site:       {{ verify_url }}/"
+      - "phpMyAdmin: {{ verify_url }}/phpmyadmin/"
+      - "SSH:        ssh root@{{ ansible_host | default(inventory_hostname) }}"

@@ -2,3 +2,10 @@ srcs/.env
 .env
 srcs/.env-OLD
 .env-OLD
+
+# Cloud-1 local environment and secrets
+cloud1/inventory/hosts.yml
+cloud1/inventory/group_vars/cloud1/vault.yml
+cloud1/.vault_pass
+cloud1/**/*.pem
+cloud1/**/*.key

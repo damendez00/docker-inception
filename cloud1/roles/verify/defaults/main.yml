@@ -1,0 +1,3 @@
+---
+verify_url: >-
+  {{ (cloud1_scheme | default('http')) }}://{{ cloud1_domain if cloud1_domain | length > 0 else (ansible_host | default(inventory_hostname)) }}

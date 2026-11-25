@@ -1,0 +1,16 @@
+---
+# Copy this file to vault.yml, replace the values, then encrypt it:
+#
+#   ansible-vault create inventory/group_vars/cloud1/vault.yml
+#
+# or, if the file already exists:
+#
+#   ansible-vault encrypt inventory/group_vars/cloud1/vault.yml
+#
+# Never commit the encrypted file's password or an unencrypted vault.yml.
+
+vault_mysql_root_password: "CHANGE_ME"
+vault_mysql_password: "CHANGE_ME"
+vault_wp_admin_password: "CHANGE_ME"
+vault_wp_user_password: "CHANGE_ME"
+vault_pma_blowfish_secret: "CHANGE_ME"

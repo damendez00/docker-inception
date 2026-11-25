@@ -1,0 +1,24 @@
+---
+# Image tags: pin a minor version for reproducibility.
+stack_nginx_image: nginx:1.27-alpine
+stack_wordpress_image: wordpress:php8.3-fpm
+stack_wpcli_image: wordpress:cli
+stack_mariadb_image: mariadb:11.4
+stack_phpmyadmin_image: phpmyadmin:5-apache
+
+# Host exposed by nginx. With no domain, fall back to the inventory address.
+stack_host: "{{ cloud1_domain if cloud1_domain | length > 0 else (ansible_host | default(inventory_hostname)) }}"
+stack_scheme: "{{ cloud1_scheme | default('http') }}"
+
+stack_http_port: 80
+stack_https_port: 443
+
+stack_data_dir: "{{ cloud1_project_dir }}/data"
+stack_certs_dir: "{{ cloud1_project_dir }}/certs"
+stack_env_file: "{{ cloud1_project_dir }}/.env"
+stack_compose_file: "{{ cloud1_project_dir }}/docker-compose.yml"
+stack_nginx_conf: "{{ cloud1_project_dir }}/nginx/default.conf"
+
+# UIDs used inside the official images.
+stack_mariadb_uid: 999
+stack_wordpress_uid: 33

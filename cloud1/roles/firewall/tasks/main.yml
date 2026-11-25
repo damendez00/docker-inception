@@ -1,0 +1,48 @@
+---
+- name: Ensure UFW is installed
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: true
+
+# Allow SSH first, before enabling the firewall, to avoid locking ourselves out.
+- name: Allow required TCP ports
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ firewall_allowed_tcp_ports }}"
+  when: firewall_enable
+
+- name: Set default incoming policy to deny
+  community.general.ufw:
+    policy: deny
+    direction: incoming
+  when: firewall_enable
+
+- name: Set default outgoing policy to allow
+  community.general.ufw:
+    policy: allow
+    direction: outgoing
+  when: firewall_enable
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+  when: firewall_enable
+
+- name: Read UFW status
+  ansible.builtin.command: ufw status verbose
+  register: ufw_status
+  changed_when: false
+
+- name: Show UFW status
+  ansible.builtin.debug:
+    var: ufw_status.stdout_lines
+
+- name: Remind about the AWS security group
+  ansible.builtin.debug:
+    msg:
+      - "UFW protects the operating system."
+      - "The EC2 security group must also allow 22, 80, and 443."
+      - "AWS security groups are managed outside this role."

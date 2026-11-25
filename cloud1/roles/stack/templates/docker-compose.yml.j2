@@ -1,0 +1,99 @@
+name: cloud1
+
+services:
+  mariadb:
+    image: {{ stack_mariadb_image }}
+    container_name: cloud1-mariadb
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${MYSQL_DATABASE}
+      MARIADB_USER: ${MYSQL_USER}
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - {{ stack_data_dir }}/mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - backend
+
+  wordpress:
+    image: {{ stack_wordpress_image }}
+    container_name: cloud1-wordpress
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: ${WORDPRESS_DB_HOST}
+      WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME}
+      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER}
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD}
+    volumes:
+      - {{ stack_data_dir }}/wordpress:/var/www/html
+    networks:
+      - backend
+
+  phpmyadmin:
+    image: {{ stack_phpmyadmin_image }}
+    container_name: cloud1-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      PMA_HOST: mariadb
+      PMA_PORT: "3306"
+      PMA_ABSOLUTE_URI: "{{ stack_scheme }}://{{ stack_host }}/phpmyadmin/"
+      UPLOAD_LIMIT: 64M
+    networks:
+      - backend
+
+  nginx:
+    image: {{ stack_nginx_image }}
+    container_name: cloud1-nginx
+    restart: unless-stopped
+    depends_on:
+      - wordpress
+      - phpmyadmin
+    ports:
+      - "{{ stack_http_port }}:80"
+{% if stack_scheme == 'https' %}
+      - "{{ stack_https_port }}:443"
+{% endif %}
+    volumes:
+      - {{ stack_data_dir }}/wordpress:/var/www/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+{% if stack_scheme == 'https' %}
+      - {{ stack_certs_dir }}:/etc/nginx/certs:ro
+{% endif %}
+    networks:
+      - backend
+
+  wpcli:
+    image: {{ stack_wpcli_image }}
+    container_name: cloud1-wpcli
+    profiles: ["tools"]
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    user: "{{ stack_wordpress_uid }}:{{ stack_wordpress_uid }}"
+    environment:
+      WORDPRESS_DB_HOST: ${WORDPRESS_DB_HOST}
+      WORDPRESS_DB_NAME: ${WORDPRESS_DB_NAME}
+      WORDPRESS_DB_USER: ${WORDPRESS_DB_USER}
+      WORDPRESS_DB_PASSWORD: ${WORDPRESS_DB_PASSWORD}
+    volumes:
+      - {{ stack_data_dir }}/wordpress:/var/www/html
+    networks:
+      - backend
+
+networks:
+  backend:
+    name: cloud1-backend
+    driver: bridge

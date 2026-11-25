@@ -1,0 +1,96 @@
+---
+# All wp-cli calls run inside the short-lived "wpcli" Compose service.
+# The service uses the same volume as the WordPress container, so it sees
+# the installed files and the database.
+
+- name: Check whether WordPress is already installed
+  ansible.builtin.command: docker compose run --rm -T wpcli wp core is-installed
+  args:
+    chdir: "{{ cloud1_project_dir }}"
+  register: wordpress_installed
+  changed_when: false
+  failed_when: false
+
+- name: Install WordPress
+  ansible.builtin.command: >-
+    docker compose run --rm -T wpcli wp core install
+    --url={{ wordpress_url }}
+    --title='{{ cloud1_wp_title }}'
+    --admin_user={{ cloud1_wp_admin_user }}
+    --admin_password={{ vault_wp_admin_password }}
+    --admin_email={{ cloud1_wp_admin_email }}
+    --skip-email
+  args:
+    chdir: "{{ cloud1_project_dir }}"
+  when: wordpress_installed.rc != 0
+  no_log: true
+
+- name: Read the configured site URL
+  ansible.builtin.command: docker compose run --rm -T wpcli wp option get home
+  args:
+    chdir: "{{ cloud1_project_dir }}"
+  register: wordpress_home
+  changed_when: false
+  failed_when: false
+
+- name: Point WordPress at the configured URL
+  ansible.builtin.command: docker compose run --rm -T wpcli wp option update {{ item }} {{ wordpress_url }}
+  args:
+    chdir: "{{ cloud1_project_dir }}"
+  loop:
+    - home
+    - siteurl
+  when:
+    - wordpress_installed.rc == 0
+    - wordpress_home.stdout is defined
+    - wordpress_home.stdout | trim != wordpress_url
+
+- name: Read the configured permalink structure
+  ansible.builtin.command: docker compose run --rm -T wpcli wp option get permalink_structure
+  args:
+    chdir: "{{ cloud1_project_dir }}"
+  register: wordpress_permalinks
+  changed_when: false
+  failed_when: false
+
+- name: Enable pretty permalinks
+  ansible.builtin.command: docker compose run --rm -T wpcli wp rewrite structure '/%postname%/' --hard
+  args:
+    chdir: "{{ cloud1_project_dir }}"
+  when:
+    - wordpress_installed.rc == 0
+    - wordpress_permalinks.stdout is defined
+    - wordpress_permalinks.stdout | trim | length == 0
+
+- name: Check whether the secondary user exists
+  ansible.builtin.command: docker compose run --rm -T wpcli wp user get {{ cloud1_wp_user }}
+  args:
+    chdir: "{{ cloud1_project_dir }}"
+  register: wordpress_user
+  changed_when: false
+  failed_when: false
+
+- name: Create the secondary user
+  ansible.builtin.command: >-
+    docker compose run --rm -T wpcli wp user create
+    {{ cloud1_wp_user }} {{ cloud1_wp_user_email }}
+    --role=author
+    --user_pass={{ vault_wp_user_password }}
+  args:
+    chdir: "{{ cloud1_project_dir }}"
+  when:
+    - wordpress_installed.rc == 0
+    - wordpress_user.rc != 0
+  no_log: true
+
+- name: Confirm WordPress responds with HTTP 200
+  ansible.builtin.uri:
+    url: "{{ wordpress_url }}/"
+    status_code: 200
+    follow_redirects: all
+    validate_certs: false
+  retries: 10
+  delay: 3
+  register: wordpress_probe
+  until: wordpress_probe.status == 200
+  changed_when: false

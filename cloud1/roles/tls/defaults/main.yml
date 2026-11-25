@@ -1,0 +1,11 @@
+---
+tls_certs_dir: "{{ cloud1_project_dir }}/certs"
+tls_cert_file: "{{ tls_certs_dir }}/fullchain.pem"
+tls_key_file: "{{ tls_certs_dir }}/privkey.pem"
+
+# Certificate common name: the domain when configured, otherwise the address.
+tls_common_name: "{{ cloud1_domain if cloud1_domain | length > 0 else (ansible_host | default(inventory_hostname)) }}"
+
+# Subject alternative names: always include the IP, add the domain if any.
+tls_san: >-
+  {{ ('DNS:' ~ cloud1_domain ~ ',') if cloud1_domain | length > 0 else '' }}IP:{{ ansible_host | default('127.0.0.1') }}

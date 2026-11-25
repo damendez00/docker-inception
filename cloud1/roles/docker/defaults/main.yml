@@ -1,0 +1,14 @@
+---
+docker_apt_arch: >-
+  {{ 'amd64' if ansible_facts['architecture'] == 'x86_64'
+     else ('arm64' if ansible_facts['architecture'] == 'aarch64'
+     else ansible_facts['architecture']) }}
+
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+docker_users: []

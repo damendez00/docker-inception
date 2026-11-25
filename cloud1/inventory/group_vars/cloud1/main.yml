@@ -1,0 +1,31 @@
+---
+# Non-secret Cloud-1 configuration.
+# Secrets belong in vault.yml (encrypted with ansible-vault).
+
+cloud1_timezone: Etc/UTC
+
+# Users added to the local docker group after Docker is installed.
+docker_users:
+  - ubuntu
+
+# Project layout.
+cloud1_project_dir: /opt/cloud1
+
+# Public hostname. Leave empty to fall back to the inventory address.
+cloud1_domain: ""
+cloud1_scheme: https
+
+# Extra public key allowed to log in as root. When empty, the key is derived
+# from the inventory's private key.
+cloud1_root_ssh_public_key: ""
+
+# Database.
+cloud1_db_name: wordpress
+cloud1_db_user: wordpress
+
+# WordPress.
+cloud1_wp_title: "Cloud-1"
+cloud1_wp_admin_user: admin
+cloud1_wp_admin_email: admin@example.com
+cloud1_wp_user: editor
+cloud1_wp_user_email: editor@example.com

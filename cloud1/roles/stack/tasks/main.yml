@@ -1,0 +1,85 @@
+---
+- name: Create the stack directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ cloud1_project_dir }}"
+    - "{{ stack_data_dir }}"
+    - "{{ cloud1_project_dir }}/nginx"
+
+# Bind mounts are owned by root by default; the containers run as
+# unprivileged users, so the host directories must match those UIDs.
+- name: Create the MariaDB data directory
+  ansible.builtin.file:
+    path: "{{ stack_data_dir }}/mariadb"
+    state: directory
+    owner: "{{ stack_mariadb_uid }}"
+    group: "{{ stack_mariadb_uid }}"
+    mode: "0750"
+
+- name: Create the WordPress data directory
+  ansible.builtin.file:
+    path: "{{ stack_data_dir }}/wordpress"
+    state: directory
+    owner: "{{ stack_wordpress_uid }}"
+    group: "{{ stack_wordpress_uid }}"
+    mode: "0755"
+
+- name: Render the environment file
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ stack_env_file }}"
+    mode: "0600"
+  no_log: true
+
+- name: Render the Compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ stack_compose_file }}"
+    mode: "0644"
+
+- name: Render the nginx configuration
+  ansible.builtin.template:
+    src: nginx-default.conf.j2
+    dest: "{{ stack_nginx_conf }}"
+    mode: "0644"
+  notify: Restart nginx
+
+- name: Start the stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ cloud1_project_dir }}"
+    files:
+      - docker-compose.yml
+    state: present
+    pull: missing
+    remove_orphans: true
+  register: stack_up
+
+# nginx resolves upstream container names only when its workers start, so a
+# recreated container (new IP) leaves nginx talking to a dead address.
+- name: Restart nginx when the stack was recreated
+  community.docker.docker_compose_v2:
+    project_src: "{{ cloud1_project_dir }}"
+    services:
+      - nginx
+    state: restarted
+  when: stack_up is changed
+
+- name: Wait for the HTTP port
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ stack_http_port }}"
+    timeout: 180
+
+- name: Show running containers
+  ansible.builtin.command: docker compose ps
+  args:
+    chdir: "{{ cloud1_project_dir }}"
+  register: stack_ps
+  changed_when: false
+
+- name: Print container status
+  ansible.builtin.debug:
+    var: stack_ps.stdout_lines

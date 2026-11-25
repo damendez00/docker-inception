@@ -1,0 +1,49 @@
+---
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+
+- name: Set the system timezone
+  community.general.timezone:
+    name: "{{ common_timezone }}"
+
+# Ubuntu cloud images put a forced-command entry in /root/.ssh/authorized_keys
+# that rejects root logins. Replacing the file with the deployment key removes
+# that restriction so the defense can connect as root.
+- name: Derive the public key from the inventory private key
+  ansible.builtin.command: >-
+    ssh-keygen -y -f {{ ansible_ssh_private_key_file | expanduser | quote }}
+  delegate_to: localhost
+  become: false
+  register: common_derived_public_key
+  changed_when: false
+  when:
+    - common_manage_root_ssh
+    - common_root_ssh_public_key | length == 0
+
+- name: Install the deployment key for root
+  ansible.posix.authorized_key:
+    user: root
+    key: >-
+      {{ common_root_ssh_public_key if common_root_ssh_public_key | length > 0
+         else common_derived_public_key.stdout }}
+    state: present
+    exclusive: true
+  when: common_manage_root_ssh
+
+- name: Harden the SSH daemon
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/99-cloud1.conf
+    content: |
+      PermitRootLogin prohibit-password
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+    mode: "0644"
+  when: common_manage_root_ssh
+  notify: Restart SSH

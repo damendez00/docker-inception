@@ -1,0 +1,52 @@
+---
+- name: Create the certificates directory
+  ansible.builtin.file:
+    path: "{{ tls_certs_dir }}"
+    state: directory
+    mode: "0755"
+
+# The certificate embeds the host name, so it must be regenerated when the
+# public address or domain changes. This marker records what it was made for.
+- name: Record which host the certificate belongs to
+  ansible.builtin.copy:
+    content: "{{ tls_common_name }}\n"
+    dest: "{{ tls_certs_dir }}/.host"
+    mode: "0644"
+  register: tls_host_marker
+
+- name: Remove a certificate generated for another host
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ tls_cert_file }}"
+    - "{{ tls_key_file }}"
+  when: tls_host_marker is changed
+
+- name: Generate a self-signed certificate
+  ansible.builtin.command: >-
+    openssl req -x509 -nodes -newkey rsa:2048 -days 825
+    -keyout {{ tls_key_file }}
+    -out {{ tls_cert_file }}
+    -subj "/C=ES/ST=Madrid/L=Madrid/O=42/CN={{ tls_common_name }}"
+    -addext "subjectAltName={{ tls_san }}"
+  args:
+    creates: "{{ tls_cert_file }}"
+  when: (cloud1_scheme | default('http')) == 'https'
+
+- name: Restrict certificate key permissions
+  ansible.builtin.file:
+    path: "{{ tls_key_file }}"
+    mode: "0600"
+  when: (cloud1_scheme | default('http')) == 'https'
+
+- name: Show the generated certificate
+  ansible.builtin.command: openssl x509 -in {{ tls_cert_file }} -noout -subject -enddate
+  register: tls_inspect
+  changed_when: false
+  when: (cloud1_scheme | default('http')) == 'https'
+
+- name: Print certificate details
+  ansible.builtin.debug:
+    var: tls_inspect.stdout_lines
+  when: (cloud1_scheme | default('http')) == 'https'

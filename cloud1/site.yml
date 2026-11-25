@@ -1,0 +1,21 @@
+---
+- name: Deploy Cloud-1
+  hosts: cloud1
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: common
+      tags: [common]
+    - role: docker
+      tags: [docker]
+    - role: firewall
+      tags: [firewall]
+    - role: tls
+      tags: [tls]
+    - role: stack
+      tags: [stack]
+    - role: wordpress
+      tags: [wordpress]
+    - role: verify
+      tags: [verify]

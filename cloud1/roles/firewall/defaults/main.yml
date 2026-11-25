@@ -1,0 +1,11 @@
+---
+firewall_enable: true
+
+firewall_ssh_port: 22
+firewall_http_port: 80
+firewall_https_port: 443
+
+firewall_allowed_tcp_ports:
+  - "{{ firewall_ssh_port }}"
+  - "{{ firewall_http_port }}"
+  - "{{ firewall_https_port }}"

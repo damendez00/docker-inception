@@ -1,0 +1,19 @@
+---
+common_timezone: "{{ cloud1_timezone | default('Etc/UTC') }}"
+
+common_packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - python3-apt
+  - openssl
+  - ufw
+  - git
+  - jq
+  - unzip
+
+# Manage root SSH access for the defense. Disable to leave the OS defaults.
+common_manage_root_ssh: true
+
+# When empty, the public key is derived from the inventory private key.
+common_root_ssh_public_key: "{{ cloud1_root_ssh_public_key | default('') }}"
